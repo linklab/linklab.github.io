@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI에게 더 큰 일을 맡겨라</title>
+
+<!-- Fonts: Bricolage Grotesque (라틴 제목), Pretendard (한글), JetBrains Mono + Nanum Gothic Coding (라벨) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;500;700&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+
+<style>
+/* ===========================================
+   CSS CUSTOM PROPERTIES (THEME)
+   여기 값만 바꾸면 전체 분위기가 바뀝니다
+   =========================================== */
+:root {
+    --lime: #cdf564;          /* 형광 연두: 상단 바, 형광펜, 태그 */
+    --lime-soft: #eefbd0;     /* 연한 연두: 긍정 카드 배경 */
+    --green: #3f8f1f;         /* 진한 초록: 점, 강조선 */
+    --ink: #111111;           /* 본문 검정 */
+    --gray: #7a7a7a;          /* 보조 글자 */
+    --line: #d9d9d6;          /* 얇은 구분선 */
+    --card: #f4f4f1;          /* 회색 카드 배경 */
+    --pink: #fbe7e2;          /* 부정 카드 배경 */
+    --red: #d2452d;           /* 부정 강조 글자 */
+    --paper: #f1ede4;         /* 원문 그림의 종이색 */
+
+    --stage-bg: #2b2b2b;
+    --slide-bg: #ffffff;
+
+    --font-display: 'Bricolage Grotesque', 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', sans-serif;
+    --font-body: 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', sans-serif;
+    --font-mono: 'JetBrains Mono', 'Nanum Gothic Coding', 'Apple SD Gothic Neo', monospace;
+
+    --pad: 96px;              /* 슬라이드 좌우 여백 */
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ===========================================
+   BASE STYLES
+   =========================================== */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES
+   Include this ENTIRE file in every presentation.
+   Slides are authored at 1920×1080 and scaled as a whole.
+   =========================================== */
+
+/* 1. Lock the browser viewport */
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 2. Full-window deck viewport */
+.deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 3. Fixed 16:9 design canvas.
+   JavaScript sets transform: translate(...) scale(...). */
+.deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--slide-bg, #fff);
+}
+
+/* 4. Slides stack inside the fixed stage.
+   Content must be laid out at 1920×1080, not reflowed per device. */
+.slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--slide-bg, #fff);
+}
+
+.slide.active,
+.slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+}
+
+/* 5. Keep media inside authored slide bounds */
+img,
+video,
+canvas,
+svg {
+    max-width: 100%;
+    max-height: 100%;
+}
+
+/* 6. Presentation chrome stays outside the slide design system */
+.deck-controls {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 1000;
+}
+
+/* 7. Print one fixed-size slide per page */
+@media print {
+    html,
+    body {
+        width: 1920px;
+        height: auto;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-viewport {
+        position: static;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-stage {
+        position: static;
+        width: auto;
+        height: auto;
+        transform: none !important;
+        background: none;
+    }
+
+    .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+    }
+
+    .slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+
+    .deck-controls {
+        display: none !important;
+    }
+}
+
+/* 8. Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+}
+
+/* ===========================================
+   SLIDE SKELETON
+   흰 바탕 + 옅은 점 격자 + 형광 연두 상단 바
+   =========================================== */
+.slide {
+    font-family: var(--font-body);
+    color: var(--ink);
+    word-break: keep-all;          /* 한글이 낱말 중간에서 끊기지 않게 */
+    background-color: #fff;
+    background-image: radial-gradient(circle, #e7e7e4 1.6px, transparent 1.8px);
+    background-size: 48px 48px;
+    background-position: 24px 24px;
+}
+.slide::before {                      /* 상단 형광 바 */
+    content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 12px;
+    background: var(--lime);
+}
+
+/* --- 머리줄: 왼쪽 라벨 / 가운데 진행 표시 / 오른쪽 쪽수 (JS가 채움) --- */
+.hdr {
+    position: absolute; left: var(--pad); right: var(--pad); top: 66px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: var(--font-mono); font-size: 24px; letter-spacing: 0.12em; color: var(--gray);
+}
+.hdr .left::before {
+    content: ""; display: inline-block; width: 13px; height: 13px; border-radius: 50%;
+    background: var(--green); margin-right: 16px; vertical-align: 1px;
+}
+.hdr .mid { display: flex; align-items: center; gap: 18px; }
+/* 왼쪽 위 단원 표시: 검은 번호 상자 + 굵은 단원 이름 */
+.hdr .sec { display: flex; align-items: center; gap: 16px; letter-spacing: 0; }
+.hdr .sec .no { font-family: var(--font-mono); font-weight: 700; font-size: 26px; letter-spacing: 0.04em;
+    background: var(--ink); color: var(--lime); padding: 4px 12px; line-height: 1.2; }
+.hdr .sec .name { font-family: var(--font-display); font-weight: 800; font-size: 34px; letter-spacing: -0.02em;
+    color: var(--ink); border-bottom: 5px solid var(--lime); line-height: 1.15; padding-bottom: 1px; }
+.hdr .sec .name.plain { border-bottom: 0; }
+.hdr .right { display: flex; align-items: center; gap: 22px; }
+.hdr .segs { display: flex; gap: 5px; }
+.hdr .segs i { width: 26px; height: 5px; background: var(--line); display: block; }
+.hdr .segs i.on { background: var(--green); width: 44px; }
+.hdr .pg { color: var(--ink); font-weight: 700; }
+
+/* --- 장 표지 슬라이드 --- */
+.slide.divider { background-color: var(--ink); background-image: radial-gradient(circle, #2a2a2a 1.6px, transparent 1.8px); }
+.slide.divider .hdr .sec { display: none; }
+.slide.divider .hdr .pg { color: #fff; }
+.slide.divider .hdr .segs i { background: #444; }
+.slide.divider .hdr .segs i.on { background: var(--lime); }
+.dv-no { position: absolute; left: var(--pad); top: 200px; font-family: var(--font-mono); font-weight: 700; font-size: 30px; letter-spacing: 0.12em; color: var(--lime); }
+.dv-num { position: absolute; right: var(--pad); top: 110px; font-family: var(--font-display); font-weight: 800; font-size: 520px; line-height: 1; letter-spacing: -0.06em; color: #1f1f1f; }
+.dv-ttl { position: absolute; left: var(--pad); right: var(--pad); top: 270px; font-family: var(--font-display); font-weight: 800; font-size: 112px; line-height: 1.15; letter-spacing: -0.045em; color: #fff; }
+.dv-ttl .hl { color: var(--ink); background-position: 0 55%; padding: 0 14px; margin: 0 4px 0 -6px; }
+.slide.visible .dv-ttl .hl { background-size: 100% 96%; }
+.dv-list { position: absolute; left: var(--pad); right: var(--pad); bottom: 120px; display: flex; flex-wrap: wrap; gap: 14px 18px; border-top: 2px solid #3a3a3a; padding-top: 34px; }
+.dv-list span { font-family: var(--font-body); font-size: 34px; color: #ddd; border: 2px solid #444; padding: 8px 22px; border-radius: 40px; }
+.dv-pg { position: absolute; right: var(--pad); bottom: 60px; font-family: var(--font-mono); font-size: 24px; color: #888; letter-spacing: 0.08em; }
+
+/* --- 제목 --- */
+.ttl {
+    position: absolute; left: var(--pad); right: var(--pad); top: 122px;
+    font-family: var(--font-display); font-weight: 800; font-size: 78px;
+    letter-spacing: -0.045em; line-height: 1.15; white-space: nowrap;
+}
+/* 형광펜: 슬라이드가 보이면 왼쪽에서 오른쪽으로 칠해짐 */
+.hl {
+    background: linear-gradient(var(--lime), var(--lime)) no-repeat 0 88% / 0% 58%;
+    transition: background-size 0.9s var(--ease) 0.35s;
+    padding: 0 6px; margin: 0 -2px;
+}
+.slide.visible .hl { background-size: 100% 58%; }
+
+/* --- 본문 영역 / 바닥줄 --- */
+.body { position: absolute; left: var(--pad); right: var(--pad); top: 268px; bottom: 132px; }
+.foot {
+    position: absolute; left: var(--pad); right: var(--pad); bottom: 56px;
+    font-family: var(--font-mono); font-size: 25px; color: #333; white-space: nowrap;
+}
+.foot::before { content: "→ "; }
+.mk { background: var(--lime); padding: 2px 10px; font-weight: 700; }
+
+/* ===========================================
+   COMPONENTS
+   =========================================== */
+.grid { display: grid; gap: 32px; }
+.g2 { grid-template-columns: 1fr 1fr; }
+.g3 { grid-template-columns: repeat(3, 1fr); }
+.g4 { grid-template-columns: repeat(4, 1fr); }
+
+/* 카드: 위쪽 검은 선 + 회색 바탕 */
+.card { background: var(--card); border-top: 4px solid var(--ink); padding: 30px 34px 32px; }
+.card.good { background: var(--lime-soft); }
+.card.bad { background: var(--pink); }
+.card .k { font-family: var(--font-display); font-weight: 800; font-size: 50px; letter-spacing: -0.035em; line-height: 1.2; margin: 14px 0 12px; }
+.card p, .card li { font-size: 42px; line-height: 1.38; color: #333; }
+.card ul { list-style: none; }
+.card li { padding-left: 26px; position: relative; }
+.card li::before { content: ""; position: absolute; left: 2px; top: 17px; width: 10px; height: 10px; background: var(--green); }
+.card.bad li::before { background: var(--red); }
+
+/* 작은 번호 태그 */
+.tag {
+    display: inline-block; font-family: var(--font-mono); font-size: 24px; font-weight: 700;
+    letter-spacing: 0.08em; background: var(--lime); padding: 3px 11px; color: var(--ink);
+}
+.tag.red { background: #f6c9bf; color: #8f2a17; }
+.lbl { font-family: var(--font-mono); font-size: 24px; letter-spacing: 0.12em; color: var(--gray); }
+
+/* 초록 왼쪽 선이 있는 메모 상자 */
+.note {
+    border-left: 5px solid var(--green); background: var(--lime-soft);
+    padding: 16px 26px; font-size: 42px; line-height: 1.38;
+}
+.note.red { border-left-color: var(--red); background: var(--pink); color: var(--ink); }
+.note b, .card b, .say b { font-weight: 800; }
+
+/* 큰 한 문장 */
+.say { font-family: var(--font-display); font-weight: 700; font-size: 54px; letter-spacing: -0.035em; line-height: 1.35; }
+.muted { color: var(--gray); }
+.red { color: var(--red); }
+
+/* 그림 + 글 2단 */
+.split { display: grid; grid-template-columns: 860px 1fr; gap: 56px; height: 100%; align-items: start; }
+.split.narrow { grid-template-columns: 700px 1fr; }
+.fig { border: 2px solid var(--ink); background: var(--paper); line-height: 0; }
+.fig img { width: 100%; height: auto; display: block; }
+.fig.photo img { height: 560px; object-fit: cover; object-position: center 20%; background: #ddd; }
+.cap { font-family: var(--font-mono); font-size: 24px; line-height: 1.38; color: var(--gray); margin-top: 10px; }
+.cap b { color: var(--ink); font-weight: 700; }
+/* 네 방향 카드: 핵심어 / 설명 / 예시 상자를 층으로 구분 */
+.dir4 .card { display: flex; flex-direction: column; }
+.dir4 .card .tag { align-self: flex-start; }
+.dir4.dir4-compact .ex { min-height: 0; font-size: 32px; padding: 12px 16px; }
+.dir4.dir4-compact .card p.sub { margin-bottom: 14px; }
+.dir4 .card p.lead { font-family: var(--font-display); font-weight: 800; font-size: 40px; line-height: 1.25; color: var(--ink); letter-spacing: -0.02em; }
+.dir4 .card p.sub { font-size: 34px; line-height: 1.4; color: #444; margin: 10px 0 22px; word-break: keep-all; }
+.dir4 .ex { margin-top: auto; background: #fff; border-left: 6px solid var(--green); padding: 16px 18px; font-size: 35px; line-height: 1.4; box-sizing: border-box; min-height: 190px; color: var(--ink); word-break: keep-all; }
+.dir4 .exl { display: block; font-family: var(--font-mono); font-size: 24px; font-weight: 700; color: var(--green); margin-bottom: 6px; letter-spacing: 0.06em; }
+
+.col > * + * { margin-top: 24px; }
+/* 내용이 많은 슬라이드용 촘촘한 단 */
+.col.tight > * + * { margin-top: 14px; }
+.tight .row { padding: 11px 0; }
+.tight .row .h { font-size: 40px; }
+.tight .row .d { font-size: 36px; line-height: 1.3; }
+.tight .note { font-size: 38px; padding: 12px 22px; line-height: 1.35; }
+.tight .lbl { display: block; }
+
+/* 번호가 붙은 줄 */
+.row { display: grid; grid-template-columns: 76px 1fr; gap: 6px 20px; padding: 18px 0; border-top: 1px solid var(--line); align-items: start; }
+.row:first-child { border-top: 3px solid var(--ink); }
+.row .n { font-family: var(--font-mono); font-size: 24px; font-weight: 700; background: var(--lime); padding: 4px 0; text-align: center; margin-top: 6px; }
+.row .h { font-family: var(--font-display); font-weight: 800; font-size: 44px; letter-spacing: -0.03em; }
+.row .d { grid-column: 2; font-size: 39px; line-height: 1.35; color: #444; }
+
+/* 표 */
+table.t { width: 100%; border-collapse: collapse; }
+table.t th { font-family: var(--font-mono); font-size: 24px; letter-spacing: 0.1em; color: var(--gray); text-align: left; font-weight: 500; padding: 0 18px 12px 0; border-bottom: 3px solid var(--ink); }
+table.t td { font-size: 40px; line-height: 1.3; padding: 17px 18px 17px 0; border-bottom: 1px solid var(--line); vertical-align: top; color: #333; }
+table.t td:first-child { font-family: var(--font-display); font-weight: 800; font-size: 44px; letter-spacing: -0.03em; color: var(--ink); white-space: nowrap; }
+table.t td.q { font-family: var(--font-mono); font-size: 36px; }
+/* 배수 사다리 표: 앞 세 칸은 한 줄, 질문 칸은 읽기 쉬운 본문 글꼴 */
+table.ladder td { font-size: 36px; white-space: nowrap; }
+table.ladder td:first-child { font-size: 40px; }
+table.ladder td .dir { display: block; font-family: var(--font-body); font-size: 24px; font-weight: 700; color: var(--green); letter-spacing: 0; margin-top: 2px; }
+table.ladder td.q { font-family: var(--font-body, inherit); font-size: 32px; line-height: 1.4; color: var(--ink); white-space: normal; word-break: keep-all; padding-right: 0; }
+
+/* 출처 표시: 각 장 오른쪽 아래 (글 A / 글 B / A+B) */
+.srcmark { position: absolute; right: var(--pad); bottom: 54px; font-family: var(--font-mono); font-size: 24px; font-weight: 700;
+    letter-spacing: 0.06em; border: 2px solid var(--ink); padding: 3px 12px; background: #fff; }
+.srcmark.inline { position: static; display: inline-block; font-size: 24px; padding: 1px 9px; margin: 0 2px; }
+/* 출처 카드의 항목 표 */
+.kv { display: grid; grid-template-columns: 150px 1fr; gap: 12px 18px; margin-top: 10px; font-size: 39px; line-height: 1.35; color: #333; }
+.kv > span { font-family: var(--font-mono); font-size: 24px; letter-spacing: 0.08em; color: var(--gray); padding-top: 6px; }
+/* 부탁 글(프롬프트) 상자 */
+.prompt { background: var(--card); border: 2px solid var(--ink); padding: 30px 36px; font-family: var(--font-mono); font-size: 38px; line-height: 1.45; }
+.prompt ol { margin: 14px 0 14px 34px; }
+.prompt li { padding: 5px 0 5px 6px; }
+.prompt li::marker { font-weight: 700; color: var(--green); }
+
+/* ===========================================
+   TITLE SLIDE
+   =========================================== */
+.t-top { position: absolute; left: var(--pad); right: var(--pad); top: 66px; display: flex; justify-content: space-between; align-items: center;
+    font-family: var(--font-mono); font-size: 24px; letter-spacing: 0.12em; color: var(--gray); }
+.t-top .left::before { content: ""; display: inline-block; width: 13px; height: 13px; border-radius: 50%; background: var(--green); margin-right: 16px; }
+.t-big { position: absolute; left: var(--pad); top: 150px; font-family: var(--font-display); font-weight: 800;
+    font-size: 186px; letter-spacing: -0.06em; line-height: 1.12; white-space: nowrap; }
+.t-big .hl { background-position: 0 92%; }
+.t-src { position: absolute; right: var(--pad); top: 196px; text-align: right; }
+.t-src .who { font-family: var(--font-display); font-weight: 800; font-size: 46px; letter-spacing: -0.03em; line-height: 1.15; }
+.t-src .who span { font-weight: 500; display: block; }
+.t-src .tag { margin-top: 18px; font-size: 24px; padding: 8px 16px; }
+.t-sub { position: absolute; left: var(--pad); top: 440px; font-size: 44px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.4; }
+.t-sub .muted { display: block; }
+/* 사다리처럼 커지는 숫자 */
+.t-ladder { position: absolute; left: var(--pad); right: var(--pad); top: 600px; height: 280px; border-bottom: 3px solid var(--ink);
+    display: flex; align-items: flex-end; gap: 70px; font-family: var(--font-display); font-weight: 800; letter-spacing: -0.05em; line-height: 0.9; }
+.t-ladder span { color: #c9c9c5; padding-bottom: 14px; }
+.t-ladder span:nth-child(1) { font-size: 70px; }
+.t-ladder span:nth-child(2) { font-size: 110px; }
+.t-ladder span:nth-child(3) { font-size: 170px; color: #8fbf5a; }
+.t-ladder span:nth-child(4) { font-size: 260px; color: var(--green); }
+.t-ladder em { font-family: var(--font-mono); font-style: normal; font-weight: 400; font-size: 24px; letter-spacing: 0.06em; color: var(--gray);
+    margin-left: auto; padding-bottom: 22px; line-height: 1.6; text-align: right; }
+.t-bot { position: absolute; left: var(--pad); right: var(--pad); bottom: 60px; display: flex; justify-content: space-between; align-items: flex-end;
+    font-family: var(--font-mono); font-size: 24px; line-height: 1.6; }
+.t-bot .muted { letter-spacing: 0.04em; }
+
+/* --- 검정 바탕 표지 --- */
+.slide.cover-dark { background-color: var(--ink); background-image: radial-gradient(circle, #2a2a2a 1.6px, transparent 1.8px); }
+.cover-dark .t-top { color: #9a9a9a; }
+.cover-dark .t-top .left::before { background: var(--lime); }
+.cover-dark .t-big { color: #fff; }
+.cover-dark .t-big .hl { color: var(--ink); background-position: 0 55%; padding: 0 16px; margin: 0 6px 0 -4px; }
+.slide.visible.cover-dark .t-big .hl { background-size: 100% 92%; }
+.cover-dark .t-src .who { color: #fff; }
+.cover-dark .t-src .who span { color: #bbb; }
+.cover-dark .t-sub { color: #f2f2f2; }
+.cover-dark .muted { color: #8a8a8a; }
+.cover-dark .t-ladder { border-bottom-color: #3a3a3a; }
+.cover-dark .t-ladder span { color: #3d3d3d; }
+.cover-dark .t-ladder span:nth-child(2) { color: #555; }
+.cover-dark .t-ladder span:nth-child(3) { color: #8fbf5a; }
+.cover-dark .t-ladder span:nth-child(4) { color: var(--lime); }
+.cover-dark .t-ladder em { color: #9a9a9a; }
+.cover-dark .t-bot { color: #c8c8c8; }
+.cover-dark .t-bot b { color: #fff; }
+
+/* ===========================================
+   CONTENTS SLIDE
+   =========================================== */
+.c-wrap { position: absolute; left: var(--pad); right: var(--pad); top: 170px; bottom: 150px; display: grid; grid-template-columns: 620px 1fr; gap: 80px; }
+.c-ttl { font-family: var(--font-display); font-weight: 800; font-size: 150px; letter-spacing: -0.06em; line-height: 1.1; }
+.c-desc { font-family: var(--font-mono); font-size: 24px; line-height: 1.8; color: var(--gray); margin-top: 44px; }
+.c-desc b { color: var(--ink); }
+.c-list { border-top: 3px solid var(--ink); align-self: center; }
+.c-item { display: grid; grid-template-columns: 80px 1fr auto; gap: 28px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.c-item .n { font-family: var(--font-mono); font-weight: 700; font-size: 24px; background: var(--lime); text-align: center; padding: 6px 0; }
+.c-item .h { font-family: var(--font-display); font-weight: 800; font-size: 46px; letter-spacing: -0.035em; line-height: 1.15; }
+.c-item .s { font-family: var(--font-mono); font-size: 24px; color: var(--gray); margin-top: 4px; }
+.c-item .p { font-family: var(--font-mono); font-size: 24px; color: var(--gray); }
+
+/* ===========================================
+   ANIMATIONS
+   보이는 슬라이드의 .rv 요소가 차례로 떠오릅니다
+   =========================================== */
+.rv { opacity: 0; transform: translateY(26px); transition: opacity 0.7s var(--ease), transform 0.7s var(--ease); }
+.slide.visible .rv { opacity: 1; transform: none; }
+@media print { .rv { opacity: 1 !important; transform: none !important; } .hl { background-size: 100% 58% !important; } }
+
+/* ===========================================
+   DECK CHROME (스테이지 바깥 UI)
+   =========================================== */
+.deck-progress { position: fixed; left: 0; bottom: 0; height: 4px; background: var(--lime); width: 0; z-index: 1000; transition: width 0.4s var(--ease); }
+.edit-hotzone { position: fixed; top: 0; left: 0; width: 80px; height: 80px; z-index: 10000; cursor: pointer; }
+.edit-toggle {
+    position: fixed; top: 16px; left: 16px; z-index: 10001; border: 2px solid #111; background: var(--lime);
+    font: 700 14px/1 var(--font-mono); padding: 10px 14px; cursor: pointer;
+    opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+}
+.edit-toggle.show, .edit-toggle.active { opacity: 1; pointer-events: auto; }
+body.editing [contenteditable="true"] { outline: 2px dashed rgba(63, 143, 31, 0.45); outline-offset: 3px; }
+body.editing [contenteditable="true"]:focus { outline: 2px solid var(--green); }
+@media print { .deck-progress, .edit-hotzone, .edit-toggle { display: none !important; } }
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+
+<!-- ===========================================
+     01 표지
+     =========================================== -->
+<section class="slide cover-dark" data-sec="0">
+    <div class="t-top">
+        <span class="left">글 읽기 발표 / 두 글을 하나로</span>
+        <span>AI에게 일 맡기기</span>
+        <span class="mk" style="letter-spacing:0.06em;color:#111">2026.12.20</span>
+    </div>
+    <h1 class="t-big rv" style="font-size:136px;top:178px">AI에게 <span class="hl">더 큰 일</span>을 맡겨라</h1>
+    <div class="t-src rv">
+        <div class="who">Felix Rieseberg<br>Addy Osmani<span style="font-size:28px;margin-top:8px">Claude 개발자 두 사람</span></div>
+        <div class="tag">두 글, 하나의 이야기</div>
+    </div>
+    <p class="t-sub rv">더 높이, 더 깊이, 더 넓게
+        <span class="muted">+ 꼭 필요한 '확인'</span></p>
+    <div class="t-ladder rv">
+        <span>2x</span><span>5x</span><span>10x</span><span>100x</span>
+        <em>0이 하나 늘 때마다<br>새 걸림돌 등장</em>
+    </div>
+    <div class="t-bot">
+        <div><b>바탕 글</b> ① Felix Rieseberg, How to be more ambitious ② Addy Osmani, Your Ambition is your Agent's Bottleneck<br><span class="muted">상세 출처는 다음 장</span></div>
+        <div class="muted">← → 키로 이동</div>
+    </div>
+</section>
+
+<!-- ===========================================
+     02 출처
+     =========================================== -->
+<section class="slide" data-sec="0" data-label="출처">
+<h2 class="ttl rv">발표의 바탕, <span class="hl">두 글</span></h2>
+<div class="body">
+<div class="grid g2">
+<div class="card rv"><span class="tag">글 A</span><div class="k" style="font-size:42px">How to be more ambitious</div>
+<div class="kv"><span>글쓴이</span><div>Felix Rieseberg (Claude 개발 담당)</div>
+<span>실린 곳</span><div>개인 블로그, 2026.10 무렵<br><span style="font-family:var(--font-mono);font-size:24px;line-height:1.3;display:inline-block;color:var(--gray);overflow-wrap:anywhere">https://felixrieseberg.com/how-to-be-more-ambitious-a-tutorial-for-humans-with-models/</span></div>
+<span>다루는 것</span><div><b>개인</b>이 크게 맡기는 법</div></div></div>
+<div class="card rv"><span class="tag">글 B</span><div class="k" style="font-size:42px">Your Ambition is your Agent's Bottleneck</div>
+<div class="kv"><span>글쓴이</span><div>Addy Osmani (Claude 개발 담당)</div>
+<span>실린 곳</span><div>X 아티클, 2026.12.02<br><span style="font-family:var(--font-mono);font-size:24px;color:var(--gray)">https://x.com/addyosmani/status/2128026328871952420</span></div>
+<span>다루는 것</span><div><b>팀</b>이 크게 맡길 때 필요한 것</div></div></div>
+</div>
+<div class="note rv" style="margin-top:16px"><b>관계</b> — 글 B가 글 A를 인용해 이어 쓴 글</div>
+<div class="note rv" style="margin-top:10px;background:var(--card);border-left-color:var(--ink)"><b>표시</b> — 오른쪽 아래 <span class="srcmark inline">글 A</span> <span class="srcmark inline">글 B</span> <span class="srcmark inline">A+B</span> = 해당 페이지 내용의 출처</div>
+</div>
+</section>
+
+<!-- ===========================================
+     03 차례
+     =========================================== -->
+<section class="slide" data-sec="0" data-label="차례">
+<div class="c-wrap">
+<div><h2 class="c-ttl rv"><span class="hl">차례</span></h2>
+<p class="c-desc rv"><b>줄거리</b><br>작게 시키는 이유,<br>크게 맡기는 법,<br>엉터리를 막는 확인</p></div>
+<div class="c-list rv">
+<div class="c-item"><div class="n">01</div><div><div class="h">왜 우리는 AI에게 작은 일을 시키고 있을까</div><div class="s">공장 이야기, 작은 일의 함정, 믿음 키우기</div></div><div class="p">04–10</div></div>
+<div class="c-item"><div class="n">02</div><div><div class="h">AI에게 일을 크게 맡기는 방법</div><div class="s">네 방향, 속도, 고도, 깊이, 범위, 배수 사다리</div></div><div class="p">11–18</div></div>
+<div class="c-item"><div class="n">03</div><div><div class="h">크게 맡긴 일, 제대로 확인하는 방법</div><div class="s">엉터리도 빨라짐, 확인하기, 정리</div></div><div class="p">19–22</div></div>
+</div></div>
+</section>
+
+<!-- ===========================================
+     장 표지 01
+     =========================================== -->
+<section class="slide divider" data-sec="1">
+<div class="dv-num" aria-hidden="true">01</div>
+<p class="dv-no rv">CHAPTER 01</p>
+<h2 class="dv-ttl rv">왜 우리는 AI에게<br><span class="hl">작은 일</span>을 시키고 있을까</h2>
+<div class="dv-list rv"><span>공장 이야기</span><span>작은 일의 함정</span><span>믿음 키우기</span></div>
+<p class="dv-pg">05–10</p>
+</section>
+
+<!-- ===========================================
+     04 큰 그림
+     =========================================== -->
+<section class="slide" data-sec="1">
+<h2 class="ttl rv">AI 실력 탓 아님, <span class="hl">작게 시킨 탓</span></h2>
+<div class="body">
+<p class="say rv">같은 AI, 누구는 날고<br>누구는 날개도 못 폄</p>
+<div class="grid g2" style="margin-top:28px">
+<div class="card good rv"><span class="tag">날아다니는 사람</span><div class="k">생각 못 한 일 달성</div><p>새 행성 발견을 도왔을 가능성, 수학 연구의 새 방식</p></div><div class="card bad rv"><span class="tag red">날개를 못 편 사람</span><div class="k">심부름만 시킴</div><p>"프랑스 수도는?", "이메일 말투 순하게"</p></div>
+</div>
+</div>
+<p class="foot">차이의 원인: AI 실력 아닌 <span class="mk">맡기는 일의 크기</span>.</p>
+<span class="srcmark">A+B</span>
+</section>
+
+<!-- ===========================================
+     05 공장 이야기
+     =========================================== -->
+<section class="slide" data-sec="1">
+<h2 class="ttl rv">엔진만 바꾼 공장, <span class="hl">변화 없음</span></h2>
+<div class="body">
+<div class="split">
+<div class="rv">
+<div class="fig"><img src="images/02.jpg" alt="증기기관 자리에 전기 모터만 넣고 옛 축과 벨트는 그대로 둔 공장 그림"></div>
+<p class="cap"><b>그림 속 영어</b> steam engine = 증기기관, electric motor = 전기 모터, old line shaft and belts = 옛 축과 벨트</p>
+</div>
+<div class="col tight">
+<div class="row rv"><div class="n">1900</div><div class="h">증기기관 → 전기 모터</div><div class="d">새 모터 도입. 건물과 기계 배치는 <b>옛날 그대로</b></div><div class="d" style="font-size:31px;line-height:1.4;color:#666;margin-top:4px;padding-left:16px;border-left:4px solid var(--lime)">증기기관: 작으면 비효율 → 큰 것 한 대<br>힘 전달은 축과 벨트뿐 → 기계를 축 따라 배치</div></div>
+<div class="row rv"><div class="n">결과</div><div class="h red">생산량 거의 그대로</div><div class="d">새 엔진 + 옛 방식 = 옛 결과</div></div>
+<div class="row rv"><div class="n">1920</div><div class="h">기계마다 모터 하나씩</div><div class="d">모터에 맞춰 공장 <b>재설계</b>. 그제야 생산량 급증</div><div class="d" style="font-size:31px;line-height:1.4;color:#666;margin-top:4px;padding-left:16px;border-left:4px solid var(--lime)">전기 모터: 작아도 효율 좋고 전선으로 전달<br>→ 기계마다 달아 작업 순서대로 배치</div></div>
+</div>
+</div>
+</div>
+<p class="foot">AI도 동일. 도구 교체보다 <span class="mk">일하는 방식</span> 교체.</p>
+<span class="srcmark">글 B</span>
+</section>
+
+<!-- ===========================================
+     06 작은 일만 시키면
+     =========================================== -->
+<section class="slide" data-sec="1">
+<h2 class="ttl rv">작은 일만 시키면 <span class="hl">작은 실력만 보임</span></h2>
+<div class="body">
+<div class="split">
+<div class="rv">
+<div class="fig"><img src="images/03.png" alt="작은 일만 맡겼을 때와 큰 일을 맡겼을 때 알게 되는 AI 능력의 높이를 비교한 그림"></div>
+<p class="cap"><b>그림 속 영어</b> small task = 작은 일, feature = 기능, product = 제품, business = 사업</p>
+</div>
+<div class="col tight">
+<div class="row rv"><div class="n">나</div><div class="h">내 예상이 낮음</div><div class="d">"AI는 못 하겠지" 하고 시도조차 안 함</div><div class="d" style="font-size:31px;line-height:1.4;color:#666;margin-top:4px;padding-left:16px;border-left:4px solid var(--lime)">"작은 일에만 쓸 만함" = 작은 일만 시켜 본 결과<br>맡긴 일의 크기 = 확인 가능한 실력의 천장</div></div>
+<div class="row rv"><div class="n">AI</div><div class="h">AI의 예상도 낮음</div><div class="d">사람 글로 배워 사람처럼 "오래 걸림"이라 답함</div></div>
+<div class="note rv"><b>방법</b> — 큰 목표 + 지킬 규칙 + "완성"의 기준 제시. 순서는 AI에게 일임</div>
+</div>
+</div>
+</div>
+<p class="foot">넘을 예상 둘: <span class="mk">나의 예상</span>, <span class="mk">AI의 예상</span>.</p>
+<span class="srcmark">글 B</span>
+</section>
+
+<!-- ===========================================
+     07 믿음 키우기 ① 단치히
+     =========================================== -->
+<section class="slide" data-sec="1">
+<h2 class="ttl rv">믿음 키우기 ① 가능하다고 믿으면 <span class="hl">난제도 풀린다</span></h2>
+<div class="body">
+<div class="split" style="grid-template-columns:560px 1fr">
+<div class="rv">
+<div class="fig photo"><img src="images/ep1-dantzig.webp" alt="국가과학훈장을 받는 조지 단치히"></div>
+<p class="cap"><b>사진</b> 조지 단치히(왼쪽)와 포드 대통령, 1976년 국가과학훈장 수상. 백악관 사진실, 퍼블릭 도메인, Wikimedia Commons</p>
+</div>
+<div class="col tight">
+<div class="note rv"><b>자기효능감</b> — "나는 할 수 있다"는 믿음. 클수록 성과도 큼</div>
+<div class="row rv"><div class="n">1939</div><div class="h">지각한 대학원생 단치히</div><div class="d">칠판의 두 문제를 숙제로 착각</div></div>
+<div class="row rv"><div class="n">결과</div><div class="h">며칠 뒤 풀어서 제출</div><div class="d">실제는 통계학의 미해결 문제 두 개</div></div>
+<div class="row rv"><div class="n">교훈</div><div class="h">가능하다고 믿기</div><div class="d">"조금 어려운 숙제"라 믿어 끝까지 시도</div></div>
+</div>
+</div>
+</div>
+<p class="foot">불가능이라 여기면 <span class="mk">시도조차</span> 안 함. AI에게 맡길 때도 동일.</p>
+<span class="srcmark">글 A</span>
+</section>
+
+<!-- ===========================================
+     08 믿음 키우기 ② 배니스터
+     =========================================== -->
+<section class="slide" data-sec="1">
+<h2 class="ttl rv">믿음 키우기 ② 남의 성공을 보면 <span class="hl">내 벽도 깨진다</span></h2>
+<div class="body">
+<div class="split" style="grid-template-columns:560px 1fr">
+<div class="rv">
+<div class="fig photo"><img src="images/ep2-bannister.jpg" alt="1953년의 로저 배니스터"></div>
+<p class="cap"><b>사진</b> 로저 배니스터, 1953년. United Press International, 퍼블릭 도메인, Wikimedia Commons</p>
+</div>
+<div class="col tight">
+<div class="row rv"><div class="n">이전</div><div class="h">1마일(약 1.6km) 4분의 벽</div><div class="d">수십 년간 "사람에겐 불가능" 취급</div></div>
+<div class="row rv"><div class="n">1954</div><div class="h">배니스터, 3분 59초 4</div><div class="d">5월 6일 옥스퍼드에서 첫 돌파</div></div>
+<div class="row rv"><div class="n">46일 뒤</div><div class="h">존 랜디가 기록 경신</div><div class="d">한 번 깨지자 잇따라 성공</div></div>
+<div class="note rv"><b>남의 성공 보기</b> — 가능하다는 증거 하나가 모두의 믿음을 바꿈</div>
+</div>
+</div>
+</div>
+<p class="foot">예) AI로 <span class="mk">큰 일을 해낸 사례</span>부터 찾아보기.</p>
+<span class="srcmark">글 A</span>
+</section>
+
+<!-- ===========================================
+     09 믿음 키우기 ③ 리눅스
+     =========================================== -->
+<section class="slide" data-sec="1">
+<h2 class="ttl rv">믿음 키우기 ③ 실패를 허락하면 <span class="hl">큰 일이 시작된다</span></h2>
+<div class="body">
+<div class="split" style="grid-template-columns:560px 1fr">
+<div class="rv">
+<div class="fig photo"><img src="images/ep3-torvalds.jpg" alt="2002년 호주 리눅스 콘퍼런스의 리누스 토발즈"></div>
+<p class="cap"><b>사진</b> 리누스 토발즈, 2002년. Alex Dawson, CC BY-SA 2.0, Wikimedia Commons</p>
+</div>
+<div class="col tight">
+<div class="row rv"><div class="n">1991</div><div class="h">대학생 리누스 토발즈</div><div class="d">직접 만든 운영체제를 인터넷에 공개</div></div>
+<div class="row rv"><div class="n">소개</div><div class="h">"그냥 취미"</div><div class="d">"크고 전문적인 건 아닐 것"</div></div>
+<div class="row rv"><div class="n">지금</div><div class="h">리눅스</div><div class="d">전 세계 서버와 안드로이드폰의 바탕</div></div>
+<div class="note rv"><b>실패 허락하기</b> — 가볍게 시작해야 큰 일도 시작됨</div>
+<div class="note rv" style="background:var(--card);border-left-color:var(--ink)"><b>연구</b> — "최선을 다해"보다 <b>구체적이고 어려운 목표</b>가 성과 높음</div>
+</div>
+</div>
+</div>
+<p class="foot">AI 실력은 몇 주마다 도약. 가장 느린 것은 <span class="mk">내 믿음</span>.</p>
+<span class="srcmark">글 A</span>
+</section>
+
+<!-- ===========================================
+     장 표지 02
+     =========================================== -->
+<section class="slide divider" data-sec="2">
+<div class="dv-num" aria-hidden="true">02</div>
+<p class="dv-no rv">CHAPTER 02</p>
+<h2 class="dv-ttl rv">AI에게 일을<br><span class="hl">크게 맡기는</span> 방법</h2>
+<div class="dv-list rv"><span>네 방향</span><span>속도</span><span>고도</span><span>깊이</span><span>범위</span><span>배수 사다리</span></div>
+<p class="dv-pg">12–18</p>
+</section>
+
+<!-- ===========================================
+     10 3배 빨리는 야망 아님
+     =========================================== -->
+<section class="slide" data-sec="2">
+<h2 class="ttl rv">"3배 빨리"는 <span class="hl">야망 아님</span></h2>
+<div class="body">
+<div class="grid g2">
+<div class="card bad rv"><span class="tag red">흔한 생각</span><div class="k">같은 계획, 더 빨리</div><ul><li>"90일 일을 30일에"</li><li>계획과 결과물 그대로</li><li>AI에겐 심부름 수준만</li></ul></div><div class="card good rv"><span class="tag">글쓴이의 제안</span><div class="k">계획 자체를 재설계</div><ul><li>"만들기가 이렇게 싸다면?"</li><li>3개 대신 10개, 또는 전혀 다른 것</li><li>AI에게 큰 목표 통째로</li></ul></div>
+</div>
+<div class="note rv" style="margin-top:34px"><b>10% 향상보다 1000%(10배) 대폭 향상이 더 쉬울 때 있음</b> — 10%는 같은 틀 내에서 쥐어짜기, <span style="white-space:nowrap">1000%(10배)는</span> 틀 그 자체를 바꾸기<span style="display:block;margin-top:10px;font-size:26px;line-height:1.4;color:#666">출처: 애스트로 텔러(Astro Teller), 알파벳 X(옛 구글 X, 문샷 연구소) 책임자. WIRED 기고 "Google X Head on Moonshots: 10X Is Easier Than 10 Percent"(2013.02)</span></div>
+</div>
+<p class="foot">그럼 "빨리" 말고 <span class="mk">어느 방향</span>으로 키울까?</p>
+<span class="srcmark">글 B</span>
+</section>
+
+<!-- ===========================================
+     11 야망의 네 방향
+     =========================================== -->
+<section class="slide" data-sec="2">
+<h2 class="ttl rv">야망의 <span class="hl">네 방향</span></h2>
+<div class="body">
+<div class="grid g4 dir4">
+<div class="card good rv"><span class="tag">SPEED</span><div class="k">속도</div><p class="lead">같은 일, 더 빨리</p><p class="sub">이미 익숙한 방향</p><div class="ex"><span class="exl">예시</span>독후감 초안<br>빨리 쓰기</div></div><div class="card good rv"><span class="tag">ALTITUDE</span><div class="k">고도</div><p class="lead">결과를 통째로</p><p class="sub">작업 아닌 최종 목표 맡기기</p><div class="ex"><span class="exl">예시</span>"오타 수정" 대신<br>"설득되는 글로"</div></div><div class="card good rv"><span class="tag">DEPTH</span><div class="k">깊이</div><p class="lead">전문가처럼</p><p class="sub">최고가 쓰는 도구와 방법</p><div class="ex"><span class="exl">예시</span>인터넷 요약 대신<br>원자료 분석</div></div><div class="card good rv"><span class="tag">RANGE</span><div class="k">범위</div><p class="lead">여러 분야로</p><p class="sub">평소 안 쓰던 지식까지</p><div class="ex"><span class="exl">예시</span>과학 발표에<br>기자와 디자이너의 눈</div></div>
+</div>
+<div class="note rv" style="margin-top:32px"><b>속도는 출발점</b>, 나머지 세 방향이 진짜 야망</div>
+</div>
+<p class="foot">더 빨리 외에 <span class="mk">더 높이, 더 깊이, 더 넓게</span>.</p>
+<span class="srcmark">글 A</span>
+</section>
+
+<!-- ===========================================
+     17 엠파이어 스테이트 빌딩
+     =========================================== -->
+<section class="slide" data-sec="2">
+<h2 class="ttl rv">속도: 빠르기의 비결은 서두르기보다 <span class="hl">미리 짠 계획</span></h2>
+<div class="body">
+<div class="split" style="grid-template-columns:810px 1fr">
+<div class="rv">
+<div class="fig"><img src="images/09.png" alt="철골이 제시간에 도착하며 올라가는 엠파이어 스테이트 빌딩 그림"></div>
+<p class="cap"><b>그림 속 영어</b> steel on schedule = 제시간에 오는 철골, several floors a week = 일주일에 여러 층</p>
+</div>
+<div class="col">
+<p class="say rv">엠파이어 스테이트 빌딩,<br><span class="mk">약 13개월</span> 만에 완공</p>
+<div class="row rv"><div class="n">01</div><div class="h">재료의 정시 도착</div><div class="d">필요한 순간 현장 도착</div></div>
+<div class="row rv"><div class="n">02</div><div class="h">미리 자른 부품</div><div class="d">현장에선 조립만</div></div>
+<div class="row rv"><div class="n">03</div><div class="h">기다림 없는 순서</div><div class="d">남의 일 끝나길 기다리지 않는 배치</div></div>
+</div>
+</div>
+</div>
+<p class="foot">빨리 만들면 좋은 점: <span class="mk">효과가 있는지 빨리 확인</span>하고, 계속할지 그만둘지 빨리 정할 수 있음.</p>
+<span class="srcmark">글 B</span>
+</section>
+
+<!-- ===========================================
+     13 고도
+     =========================================== -->
+<section class="slide" data-sec="2">
+<h2 class="ttl rv">고도: <span class="hl">목표 너머의 목표</span></h2>
+<div class="body">
+<div class="grid g2" style="gap:56px;grid-template-columns:1.3fr 1fr">
+<div class="col tight" style="word-break:keep-all">
+<p class="lbl rv" style="font-family:var(--font-display);font-size:42px;font-weight:800;letter-spacing:-0.01em;color:var(--ink)"><span class="mk">예</span> 회사의 분기 실적 발표 자료</p>
+<div class="rv"><div class="row"><div class="n">1단계</div><div class="h">"지난 분기보다 뭐가, 왜 달라졌지?"</div><div class="d">표에 숫자만 채우게 하지 말고 자료를 통째로 주고 달라진 점과 그 이유 설명 요청</div></div><div class="row"><div class="n">2단계</div><div class="h">"이번에 꼭 정할 일 세 가지는?"</div><div class="d">설명에서 한 걸음 더. 회의에서 결정할 안건 3개를 고르고 안건마다 찬성, 반대 근거 정리 요청</div></div><div class="row"><div class="n">3단계</div><div class="h">"보고서보다 더 나은 방법은?"</div><div class="d">보고서의 진짜 목적은 문제를 일찍 찾는 것. 석 달을 기다리지 않고 바로 알려 주는 방식 설계 요청</div></div></div>
+</div><div class="col" style="display:flex;flex-direction:column;justify-content:center">
+<div class="note rv" style="line-height:1.45"><span style="display:block">"이 오류 고쳐 줘"는 <b>할 일</b>만 시키는 말.</span><span style="display:block;margin:6px 0 2px;text-align:center;font-size:44px;line-height:1;color:var(--green);font-weight:800" aria-hidden="true">↓</span><span style="display:block">"제작하는 문서 내용에 오류 없게 유지해 줘"는 <b>목적</b>을 맡기는 말.</span><span style="display:block;margin-top:14px">목적을 맡기면 AI가 다음 오류까지 <span class="hl" style="white-space:nowrap">스스로 찾아 고침</span>.</span></div>
+</div>
+</div>
+</div>
+<span class="srcmark">글 A</span>
+</section>
+
+<!-- ===========================================
+     14 깊이
+     =========================================== -->
+<section class="slide" data-sec="2">
+<h2 class="ttl rv">깊이: <span class="hl">최고 전문가처럼</span></h2>
+<div class="body">
+<div class="grid g2" style="gap:56px;grid-template-columns:1.25fr 1fr">
+<div class="col tight rv" style="word-break:keep-all">
+<div class="row"><div class="n">01</div><div class="h">전문가가 쓰는 도구로</div><div class="d">눈대중 대신 전문가가 쓰는 통계 프로그램으로 분석</div></div><div class="row"><div class="n">02</div><div class="h">높은 목표를 당연하게</div><div class="d">5초면 충분해도 "0.2초로 만들어 줘" 요구</div></div><div class="row"><div class="n">03</div><div class="h">아는 것도 다시 확인</div><div class="d">"당연히 그렇다"는 믿음도 원자료로 확인</div></div><div class="row"><div class="n">04</div><div class="h">새로운 사실 찾기</div><div class="d">남의 요약 대신 새 자료에서 새로운 사실 발견</div></div><div class="row"><div class="n">05</div><div class="h">검증은 다른 눈으로</div><div class="d">AI의 자기 검증 대신 다른 에이전트 활용</div></div>
+</div>
+<div class="rv"><div class="prompt" style="font-family:var(--font-body);font-size:36px;line-height:1.4;word-break:keep-all">
+<p class="lbl" style="margin-bottom:14px">깊이를 더하는 네 질문</p>
+<p>부탁하기 전에 <b>스스로 답해 보기</b>:</p>
+<ol><li>이 분야 최고 전문가라면 무엇을 더 할까?</li><li>요약 말고 어떤 원자료에서 출발할까?</li><li>전문가는 어떤 방법과 도구를 쓸까?</li><li>결과가 맞다는 걸 무엇으로 증명할까?</li></ol>
+<p>위 4가지 답을 넣어서 <b>에이전트에게 부탁 글을 다시 쓰기</b></p>
+</div></div>
+</div>
+</div>
+<span class="srcmark">글 A</span>
+</section>
+
+<!-- ===========================================
+     15 범위
+     =========================================== -->
+<section class="slide" data-sec="2">
+<h2 class="ttl rv">범위: <span class="hl">여러 분야의 눈</span></h2>
+<div class="body">
+<div class="grid g3" style="word-break:keep-all">
+<div class="card rv"><span class="tag">01 명사를 동사로</span><div class="k">물건 말고 목적을 말하기</div><p style="font-size:36px">"발표 자료 만들어 줘" 대신 <b>"바쁜 임원들이 30분 안에 믿고 결정하게 해 줘"</b>. 그러면 분석, 글쓰기, 디자인 등 필요한 분야가 드러남</p></div><div class="card good rv"><span class="tag">02 팀 꾸리기</span><div class="k">지구의 운명이 걸렸다면?</div><p style="font-size:36px">누구를 부를지 상상: 데이터 분석가, 기자, 편집자, 영상, 소리 디자이너. 허점을 찾아낼 <b>반대편</b>(깐깐한 투자자, 회계사)도 함께</p></div><div class="card bad rv"><span class="tag red">03 주의</span><div class="k">말투 흉내 금지</div><p style="font-size:36px">"기자<b>처럼 써 줘</b>"는 말투만 흉내. "기자가 취재할 때처럼 <b>사실과 출처를 확인해 줘</b>"는 일하는 방법을 빌림</p></div>
+</div>
+<div class="rv" style="display:flex;gap:24px;margin-top:8px;align-items:stretch">
+<figure style="margin:0;flex:none;display:flex;flex-direction:column"><img src="images/oceans-eleven-2001.jpg" alt="영화 오션스 일레븐(2001) 포스터" style="height:250px;width:auto;display:block;border:2px solid var(--ink)"></figure>
+<div style="flex:1;display:flex;flex-direction:column;gap:10px">
+<div class="note" style="font-size:36px;flex:1;padding-top:14px;padding-bottom:14px"><b style="display:block;font-family:var(--font-display);font-size:38px;margin-bottom:4px">오션스 일레븐 (Ocean's Eleven, 2001)</b>도둑 영화의 첫 30분은 전문가를 한 명씩 모으는 장면. 예전엔 비싸서 못 꾸리던 팀, <b>이제 AI로 싸게</b> 구성</div>
+<div class="note red" style="font-size:32px;padding-top:12px;padding-bottom:12px;line-height:1.35"><b>고도, 깊이, 범위 공통 준비물</b> — AI가 다양한 프로그램을 직접 활용하여 필요한 자료에 접근할 수 있도록 환경 구성 필요 (예. 네이버 MCP, Aside, Ego Lite 등)</div>
+</div>
+</div>
+</div>
+<span class="srcmark">글 A</span>
+</section>
+
+<!-- ===========================================
+     12 배수 사다리
+     =========================================== -->
+<section class="slide" data-sec="2">
+<h2 class="ttl rv">네 방향을 한눈에: <span class="hl">배수 사다리</span></h2>
+<div class="body">
+<div class="split narrow">
+<div class="rv">
+<div class="fig"><img src="images/06.jpg" alt="2배, 5배, 10배, 100배 단계마다 무엇이 걸림돌이 되는지 보여 주는 사다리 그림"></div>
+<p class="cap"><b>그림 속 영어</b> what breaks = 막히는 곳, tools = 도구, process = 일하는 방식, verification = 확인, decisions = 결정</p>
+<div class="note" style="margin-top:12px;font-size:36px;line-height:1.3;padding-top:14px;padding-bottom:14px"><b>질문</b> — 값이 <b>N배</b> 싸질수록,<br>내 야망도 <b>N배</b> 커지고 있을까?</div>
+</div>
+<table class="t ladder rv">
+<tr><th>배수</th><th>실제로 하는 일</th><th>병목</th><th>스스로 던질 질문</th></tr>
+<tr><td>2x<span class="dir">속도</span></td><td>같은 일 더 빨리</td><td>tools</td><td class="q">"내 일 중 AI에게<br>통째로 맡길 단계는?"</td></tr>
+<tr><td>5x<span class="dir">고도</span></td><td>여러 일 동시에</td><td>process</td><td class="q">"여러 일 동시 진행 시<br>어디서 막히나?"</td></tr>
+<tr><td>10x<span class="dir">깊이</span></td><td>3개 대신 10개</td><td>verification</td><td class="q">"결과물 10개, 하나하나 안 봐도<br>올바른지 어떻게 알 수 있을까?"</td></tr>
+<tr><td>100x<span class="dir">범위</span></td><td>다른 질문</td><td><span class="mk">decisions</span></td><td class="q">"뭐든 거의 공짜로 만든다면<br>정말 만들 가치가 있는 건 뭘까?"</td></tr>
+</table>
+</div>
+</div>
+<!-- 두 질문을 빨간 동그라미로 묶고 선으로 잇기 (좌표는 1920×1080 무대 기준) -->
+<svg class="circle-link rv" viewBox="0 0 1920 1080" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5" aria-hidden="true">
+<g fill="none" stroke="#e0322b" stroke-width="5" stroke-linecap="round">
+<rect x="80" y="813" width="734" height="150" rx="70"/>
+<rect x="1376" y="698" width="468" height="108" rx="54"/>
+<path d="M 814 888 C 1050 888, 1200 790, 1376 760"/>
+</g>
+</svg>
+<p class="foot">속도에서 범위로 갈수록 배수가 커지고 걸림돌도 바뀜. 10x부터는 <span class="mk">확인</span>이 관건 → 3장.</p>
+<span class="srcmark">A+B</span>
+</section>
+
+<!-- ===========================================
+     장 표지 03
+     =========================================== -->
+<section class="slide divider" data-sec="3">
+<div class="dv-num" aria-hidden="true">03</div>
+<p class="dv-no rv">CHAPTER 03</p>
+<h2 class="dv-ttl rv">크게 맡긴 일,<br><span class="hl">제대로 확인</span>하는 방법</h2>
+<div class="dv-list rv"><span>엉터리도 빨라짐</span><span>확인하기</span><span>정리</span></div>
+<p class="dv-pg">20–22</p>
+</section>
+
+<!-- ===========================================
+     18 엉터리도 싸짐
+     =========================================== -->
+<section class="slide" data-sec="3">
+<h2 class="ttl rv">좋은 것만? <span class="hl">엉터리도 싸짐</span></h2>
+<div class="body">
+<div class="split">
+<div class="rv">
+<div class="fig"><img src="images/04.jpg" alt="인쇄기에서 많은 책이 찍혀 나오지만 검증된 책은 적다는 그림"></div>
+<p class="cap"><b>그림 속 영어</b> press = 인쇄기, printed = 찍어 낸 것, validated = 검증된 것</p>
+</div>
+<div class="col">
+<div class="row rv"><div class="n">옛날</div><div class="h">인쇄기 등장</div><div class="d">책값 하락. <b>자신만만한 엉터리 책</b>도 함께 하락</div></div>
+<div class="row rv"><div class="n">그 뒤</div><div class="h">믿을 책 가려내기</div><div class="d">편집자, 출판사, 전문가 심사 정착에 <b>수백 년</b></div></div>
+<div class="note red rv"><b>슬롭(slop)</b> — 겉만 그럴듯하고 쓸모없는 결과물. AI로 더 싸짐</div>
+<div class="note rv">AI가 만든 기능 50개 중 금요일에 <b>"내 작품"</b>이라 내놓을 수 있는 수 = <b>진짜 속도</b></div>
+</div>
+</div>
+</div>
+<span class="srcmark">글 B</span>
+</section>
+
+<!-- ===========================================
+     19 확인의 겹
+     =========================================== -->
+<section class="slide" data-sec="3">
+<h2 class="ttl rv">"확인" = <span class="hl">시험 통과</span> 그 이상</h2>
+<div class="body">
+<table class="t rv">
+<tr><th style="width:400px">확인하는 방법</th><th style="width:640px">실제 모습</th><th>한마디로</th></tr>
+<tr><td>자동으로 걸러내기</td><td>테스트, 자동 평가, 화면 비교, 속도 기준</td><td class="q">자동 채점기</td></tr>
+<tr><td>안전하게 조금만 공개</td><td>미리보기, 일부 사용자 먼저</td><td class="q">작게 먼저 보여 주고 넓히기</td></tr>
+<tr><td>바깥 심판 두기</td><td>AI의 자기 평가 금지, 검사 도구 제공</td><td class="q">검증은 다른 AI에게 맡기기</td></tr>
+<tr><td>"좋음" 먼저 적기</td><td>만들기 전 "잘됨"의 뜻 정의</td><td class="q">채점 기준표 미리 작성</td></tr>
+<tr><td>과감히 버리기</td><td>기준 못 넘은 결과물은 고치지 말고 폐기</td><td class="q">아까워도 버리고 다시 만들기</td></tr>
+</table>
+<div class="note red rv" style="margin-top:24px">엉터리의 흔한 원인: <b>"좋은 것"의 기준 없음</b></div>
+</div>
+<p class="foot">야망 = <span class="mk">목표</span> 설정, 확인 = <span class="mk">도달 정도</span> 측정.</p>
+<span class="srcmark">A+B</span>
+</section>
+
+<!-- ===========================================
+     26 정리
+     =========================================== -->
+<section class="slide" data-sec="3">
+<h2 class="ttl rv">정리: <span class="hl">크게 맡기고, 꼼꼼히 확인</span></h2>
+<div class="body">
+<div class="grid g3">
+<div class="card good rv"><span class="tag">기억할 것 01</span><div class="k">믿음과 야망부터 키우기</div><p>내 예상, AI의 예상 둘 다 넘기</p></div><div class="card good rv"><span class="tag">기억할 것 02</span><div class="k">네 방향으로 키우기</div><p>더 빨리, 더 높이,<br>더 깊이, 더 넓게</p></div><div class="card good rv"><span class="tag">기억할 것 03</span><div class="k">확인만큼만 빠르게</div><p>확인, 결정, 버리기</p></div>
+</div>
+</div>
+<span class="srcmark">A+B</span>
+</section>
+
+</main>
+</div>
+
+<!-- 스테이지 바깥 UI: 진행 막대, 편집 버튼 -->
+<div class="deck-progress" id="deckProgress"></div>
+<div class="edit-hotzone"></div>
+<button class="edit-toggle" id="editToggle" title="편집 모드 (E)">편집 E</button>
+
+<script>
+/* ===========================================
+   SECTION NAMES
+   머리줄 가운데에 표시되는 단원 이름
+   =========================================== */
+const SECTIONS = ['', '왜 우리는 AI에게 작은 일을 시키고 있을까', 'AI에게 일을 크게 맡기는 방법', '크게 맡긴 일, 제대로 확인하는 방법'];
+const STORE_KEY = 'ambition-combined-v3';
+/* 파일 내용의 지문(간단한 해시): 파일이 바뀌면 값이 달라진다 */
+function fingerprint(str) {
+    let h = 5381;
+    for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0;
+    return String(h >>> 0) + ':' + str.length;
+}
+const POS_KEY = 'ambition-combined-pos';
+
+/* ===========================================
+   SLIDE PRESENTATION CONTROLLER
+   키보드, 터치, 휠 이동, 16:9 스테이지 크기 맞춤
+   =========================================== */
+class SlidePresentation {
+    constructor() {
+        this.stage = document.getElementById('deckStage');
+        this.progress = document.getElementById('deckProgress');
+        this.restoreEdits();
+        this.slides = [...this.stage.querySelectorAll('.slide')];
+        this.currentSlide = 0;
+        this.buildHeaders();
+        this.staggerReveals();
+        this.setupStageScale();
+        this.setupKeyboardNav();
+        this.setupTouchNav();
+        this.setupWheelNav();
+        this.showSlide(this.savedPosition());
+    }
+
+    /* 마지막으로 보던 슬라이드 찾기: 주소의 #번호 → 저장소 → 창 이름 순서.
+       다시 불러와도(편집 저장, 새로 고침) 첫 장이 아니라 보던 장에서 열린다. */
+    savedPosition() {
+        const fromHash = parseInt(location.hash.replace('#', ''), 10);
+        if (Number.isFinite(fromHash)) return fromHash - 1;
+        let v = null;
+        try { v = sessionStorage.getItem(POS_KEY) || localStorage.getItem(POS_KEY); } catch (e) { /* 무시 */ }
+        if (v === null && window.name.indexOf(POS_KEY + ':') === 0) v = window.name.slice(POS_KEY.length + 1);
+        const n = parseInt(v, 10);
+        return Number.isFinite(n) ? n : 0;
+    }
+
+    /* 지금 보는 슬라이드 번호 기억하기 */
+    rememberPosition() {
+        const v = String(this.currentSlide);
+        try { sessionStorage.setItem(POS_KEY, v); } catch (e) { /* 무시 */ }
+        try { localStorage.setItem(POS_KEY, v); } catch (e) { /* 무시 */ }
+        try { window.name = POS_KEY + ':' + v; } catch (e) { /* 무시 */ }
+        try { history.replaceState(null, '', '#' + (this.currentSlide + 1)); } catch (e) { /* 무시 */ }
+    }
+
+    /* 저장해 둔 편집 내용이 있으면 불러오기 */
+    /* 저장해 둔 편집 내용이 있으면 불러오기.
+       단, 파일 자체가 그 뒤에 바뀌었으면(지문이 다르면) 오래된 저장본은 버리고 파일 내용을 보여 준다. */
+    restoreEdits() {
+        this.baseFingerprint = fingerprint(this.stage.innerHTML);
+        try {
+            localStorage.removeItem('ambition-combined-v2');      // 지문 없는 옛 저장본 정리
+            const raw = localStorage.getItem(STORE_KEY);
+            if (!raw) return;
+            const saved = JSON.parse(raw);
+            if (saved && saved.base === this.baseFingerprint && saved.html) this.stage.innerHTML = saved.html;
+            else localStorage.removeItem(STORE_KEY);
+        } catch (e) { /* 저장소를 못 쓰는 환경이면 건너뜀 */ }
+    }
+
+    /* 각 슬라이드 머리줄(라벨, 단원 진행, 쪽수) 만들기 */
+    buildHeaders() {
+        this.stage.querySelectorAll('.hdr').forEach(h => h.remove());
+        this.slides.forEach((slide, i) => {
+            slide.classList.remove('active', 'visible');
+            if (i === 0) return;                         // 표지는 자체 머리줄 사용
+            const sec = parseInt(slide.dataset.sec || '0', 10);
+            const hdr = document.createElement('div');
+            hdr.className = 'hdr';
+            // 왼쪽 위: 단원 번호와 이름(차례와 같은 이름). 단원이 없는 장은 장 이름만
+            let left = `<span class="sec"><span class="name plain">${slide.dataset.label || ''}</span></span>`;
+            let segs = '';
+            if (sec > 0) {
+                left = `<span class="sec"><span class="no">0${sec}</span><span class="name">${SECTIONS[sec]}</span></span>`;
+                segs = `<span class="segs">${SECTIONS.slice(1).map((_, k) => `<i class="${k + 1 === sec ? 'on' : ''}"></i>`).join('')}</span>`;
+            }
+            // 오른쪽 위: 단원 진행 표시 + 쪽수
+            hdr.innerHTML = `${left}<span class="right">${segs}<span class="pg">${String(i + 1).padStart(2, '0')}</span></span>`;
+            slide.prepend(hdr);
+        });
+    }
+
+    /* .rv 요소가 순서대로 떠오르도록 지연 시간 주기 */
+    staggerReveals() {
+        this.slides.forEach(slide => {
+            slide.querySelectorAll('.rv').forEach((el, k) => { el.style.transitionDelay = (0.08 + k * 0.09) + 's'; });
+        });
+    }
+
+    /* 1920×1080 스테이지를 창 크기에 맞게 통째로 확대/축소 */
+    setupStageScale() {
+        const scale = () => {
+            const factor = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+            const x = (window.innerWidth - 1920 * factor) / 2;
+            const y = (window.innerHeight - 1080 * factor) / 2;
+            this.stage.style.transform = `translate(${x}px, ${y}px) scale(${factor})`;
+        };
+        scale();
+        window.addEventListener('resize', scale);
+    }
+
+    setupKeyboardNav() {
+        document.addEventListener('keydown', (e) => {
+            if (e.target.isContentEditable) return;      // 글자 편집 중에는 이동하지 않음
+            if (['ArrowRight', 'ArrowDown', ' ', 'PageDown', 'Enter'].includes(e.key)) { e.preventDefault(); this.next(); }
+            else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); this.prev(); }
+            else if (e.key === 'Home') this.showSlide(0);
+            else if (e.key === 'End') this.showSlide(this.slides.length - 1);
+        });
+    }
+
+    setupTouchNav() {
+        let x0 = null;
+        document.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+        document.addEventListener('touchend', (e) => {
+            if (x0 === null || document.body.classList.contains('editing')) return;
+            const dx = e.changedTouches[0].clientX - x0;
+            if (Math.abs(dx) > 50) (dx < 0 ? this.next() : this.prev());
+            x0 = null;
+        });
+    }
+
+    setupWheelNav() {
+        let locked = false;
+        document.addEventListener('wheel', (e) => {
+            if (locked || document.body.classList.contains('editing') || Math.abs(e.deltaY) < 20) return;
+            locked = true;
+            (e.deltaY > 0 ? this.next() : this.prev());
+            setTimeout(() => { locked = false; }, 650);
+        }, { passive: true });
+    }
+
+    next() { this.showSlide(this.currentSlide + 1); }
+    prev() { this.showSlide(this.currentSlide - 1); }
+
+    showSlide(index) {
+        this.currentSlide = Math.max(0, Math.min(index, this.slides.length - 1));
+        this.slides.forEach((slide, i) => {
+            slide.classList.toggle('active', i === this.currentSlide);
+            slide.classList.toggle('visible', i === this.currentSlide);
+        });
+        this.progress.style.width = ((this.currentSlide + 1) / this.slides.length * 100) + '%';
+        this.rememberPosition();
+    }
+}
+
+/* ===========================================
+   INLINE EDITOR
+   왼쪽 위 모서리에 마우스를 올리거나 E 키 → 글자 직접 수정
+   Ctrl/Cmd+S → 수정본을 HTML 파일로 저장
+   =========================================== */
+class InlineEditor {
+    constructor(deck) {
+        this.deck = deck;
+        this.isActive = false;
+        this.selector = 'h1, h2, p, li, td, th, .k, .h, .d, .s, .say, .note, .tag, .who, .lbl, .kv div, .srcmark';
+        deck.stage.addEventListener('input', () => this.save());
+    }
+    toggleEditMode() {
+        this.isActive = !this.isActive;
+        document.body.classList.toggle('editing', this.isActive);
+        document.getElementById('editToggle').classList.toggle('active', this.isActive);
+        this.deck.stage.querySelectorAll(this.selector).forEach(el => {
+            if (el.closest('.hdr')) return;
+            if (this.isActive) el.setAttribute('contenteditable', 'true'); else el.removeAttribute('contenteditable');
+        });
+        if (!this.isActive) this.save();
+    }
+    /* 편집용 속성을 뺀 깨끗한 HTML */
+    cleanHTML() {
+        const clone = this.deck.stage.cloneNode(true);
+        clone.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
+        clone.querySelectorAll('.hdr').forEach(el => el.remove());
+        clone.querySelectorAll('.slide').forEach(el => el.classList.remove('active', 'visible'));
+        clone.querySelectorAll('.rv').forEach(el => el.style.removeProperty('transition-delay'));
+        return clone.innerHTML;
+    }
+    save() {
+        try { localStorage.setItem(STORE_KEY, JSON.stringify({ base: this.deck.baseFingerprint, html: this.cleanHTML() })); } catch (e) { /* 무시 */ }
+    }
+    exportFile() {
+        const doc = document.documentElement.cloneNode(true);
+        doc.querySelector('#deckStage').innerHTML = this.cleanHTML();
+        doc.querySelector('#deckStage').removeAttribute('style');
+        doc.querySelector('body').classList.remove('editing');
+        const blob = new Blob(['<!DOCTYPE html>\n' + doc.outerHTML], { type: 'text/html' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'ambition-combined.html';
+        a.click();
+        URL.revokeObjectURL(a.href);
+    }
+}
+
+const deck = new SlidePresentation();
+const editor = new InlineEditor(deck);
+
+/* 편집 버튼: 모서리에 마우스를 올리면 나타나고, 400ms 여유를 두고 사라짐 */
+const hotzone = document.querySelector('.edit-hotzone');
+const editToggle = document.getElementById('editToggle');
+let hideTimeout = null;
+const scheduleHide = () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); };
+hotzone.addEventListener('mouseenter', () => { clearTimeout(hideTimeout); editToggle.classList.add('show'); });
+hotzone.addEventListener('mouseleave', scheduleHide);
+editToggle.addEventListener('mouseenter', () => clearTimeout(hideTimeout));
+editToggle.addEventListener('mouseleave', scheduleHide);
+hotzone.addEventListener('click', () => editor.toggleEditMode());
+editToggle.addEventListener('click', () => editor.toggleEditMode());
+
+document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); editor.exportFile(); return; }
+    if ((e.key === 'e' || e.key === 'E') && !e.target.isContentEditable && !e.ctrlKey && !e.metaKey) editor.toggleEditMode();
+    if (e.key === 'Escape' && editor.isActive) { document.activeElement.blur(); editor.toggleEditMode(); }
+});
+</script>
+</body>
+</html>
